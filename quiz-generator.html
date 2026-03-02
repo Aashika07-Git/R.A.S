@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoteQuiz — Turn Notes into Quizzes</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1c1c28;
+    --border: #2a2a3d;
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --accent3: #5cf8c8;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --easy: #5cf8c8;
+    --medium: #fcd05c;
+    --hard: #fc5c7d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Mono', monospace; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0; background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 40px 40px; opacity: 0.3; pointer-events: none; z-index: 0; }
+  .glow-orb { position: fixed; border-radius: 50%; filter: blur(100px); pointer-events: none; z-index: 0; }
+  .orb1 { width: 400px; height: 400px; background: rgba(124,92,252,0.15); top: -100px; left: -100px; }
+  .orb2 { width: 300px; height: 300px; background: rgba(252,92,125,0.1); bottom: 0; right: -50px; }
+  .container { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 40px 24px 80px; }
+  header { text-align: center; margin-bottom: 56px; }
+  .logo { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 4px; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; }
+  h1 { font-family: 'Syne', sans-serif; font-size: clamp(36px, 6vw, 64px); font-weight: 800; line-height: 1.05; letter-spacing: -2px; margin-bottom: 16px; }
+  h1 span { background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .subtitle { color: var(--muted); font-size: 14px; letter-spacing: 0.5px; }
+  .step-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 32px; margin-bottom: 20px; }
+  .step-label { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; font-weight: 500; }
+  .step-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 20px; color: var(--text); }
+  textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; line-height: 1.7; padding: 16px; resize: vertical; min-height: 200px; outline: none; transition: border-color 0.2s; }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .option-group label { display: block; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .pill-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { padding: 8px 16px; border-radius: 100px; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); font-family: 'DM Mono', monospace; font-size: 12px; cursor: pointer; transition: all 0.15s; }
+  .pill:hover { border-color: #4a4a65; color: var(--text); }
+  .pill.sel-easy { border-color: var(--easy); color: var(--easy); background: rgba(92,248,200,0.08); }
+  .pill.sel-medium { border-color: var(--medium); color: var(--medium); background: rgba(252,208,92,0.08); }
+  .pill.sel-hard { border-color: var(--hard); color: var(--hard); background: rgba(252,92,125,0.08); }
+  .pill.sel-type { border-color: var(--accent); color: var(--accent); background: rgba(124,92,252,0.1); }
+  .num-input { display: flex; align-items: center; gap: 12px; }
+  .num-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .num-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .num-display { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 700; min-width: 40px; text-align: center; }
+  .gen-btn { width: 100%; padding: 18px; background: linear-gradient(135deg, var(--accent), #9b7cfc); border: none; border-radius: 12px; color: #fff; font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
+  .gen-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 32px rgba(124,92,252,0.4); }
+  .loading-state { text-align: center; padding: 60px 20px; display: none; }
+  .spinner { width: 48px; height: 48px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 20px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { color: var(--muted); font-size: 13px; }
+  #quiz-area { display: none; }
+
+  /* ── TOP BAR (points + total timer) ── */
+  .top-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px 28px; margin-bottom: 20px;
+    flex-wrap: wrap; gap: 16px;
+  }
+  .points-display { display: flex; flex-direction: column; gap: 4px; }
+  .points-label { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+  .points-num {
+    font-family: 'Syne', sans-serif; font-size: 40px; font-weight: 800;
+    background: linear-gradient(135deg, var(--accent3), var(--accent));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    line-height: 1;
+  }
+  .total-timer { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .total-timer-label { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+  .total-timer-num {
+    font-family: 'Syne', sans-serif; font-size: 32px; font-weight: 800; color: var(--text); line-height: 1;
+    transition: color 0.3s;
+  }
+  .total-timer-num.warning { color: var(--medium); }
+  .total-timer-num.danger { color: var(--hard); animation: pulse 0.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  /* ── QUIZ HEADER ── */
+  .quiz-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+  .quiz-meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .badge { padding: 4px 12px; border-radius: 100px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; font-weight: 500; }
+  .badge-easy { background: rgba(92,248,200,0.1); color: var(--easy); border: 1px solid rgba(92,248,200,0.3); }
+  .badge-medium { background: rgba(252,208,92,0.1); color: var(--medium); border: 1px solid rgba(252,208,92,0.3); }
+  .badge-hard { background: rgba(252,92,125,0.1); color: var(--hard); border: 1px solid rgba(252,92,125,0.3); }
+  .badge-type { background: rgba(124,92,252,0.1); color: var(--accent); border: 1px solid rgba(124,92,252,0.3); }
+  .reset-btn { padding: 8px 16px; background: transparent; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-family: 'DM Mono', monospace; font-size: 12px; cursor: pointer; transition: all 0.15s; }
+  .reset-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* ── QUESTION CARD ── */
+  .question-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin-bottom: 16px; animation: fadeUp 0.4s ease both; transition: border-color 0.3s; }
+  .question-card.timed-out { border-color: rgba(252,92,125,0.4); }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  .q-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .q-number { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); }
+
+  /* ── PER-QUESTION TIMER ── */
+  .q-timer-wrap { display: flex; align-items: center; gap: 10px; }
+  .q-timer-ring { position: relative; width: 44px; height: 44px; flex-shrink: 0; }
+  .q-timer-ring svg { transform: rotate(-90deg); }
+  .timer-track { fill: none; stroke: var(--surface2); stroke-width: 4; }
+  .timer-fill { fill: none; stroke: var(--easy); stroke-width: 4; stroke-linecap: round;
+    stroke-dasharray: 113; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear, stroke 0.5s; }
+  .timer-fill.warn { stroke: var(--medium); }
+  .timer-fill.danger { stroke: var(--hard); }
+  .q-timer-num { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: var(--text); min-width: 28px; text-align: center; }
+  .q-timer-num.warn { color: var(--medium); }
+  .q-timer-num.danger { color: var(--hard); }
+
+  .q-text { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 600; line-height: 1.5; margin-bottom: 20px; }
+  .mcq-options { display: grid; gap: 10px; }
+  .mcq-option { padding: 12px 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: all 0.15s; font-size: 13px; text-align: left; color: var(--text); font-family: 'DM Mono', monospace; display: flex; align-items: center; gap: 12px; }
+  .mcq-option:hover:not([disabled]) { border-color: var(--accent); background: rgba(124,92,252,0.08); }
+  .opt-letter { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; color: var(--muted); }
+  .mcq-option.correct { border-color: var(--easy); background: rgba(92,248,200,0.1); }
+  .mcq-option.correct .opt-letter { border-color: var(--easy); color: var(--easy); }
+  .mcq-option.wrong { border-color: var(--hard); background: rgba(252,92,125,0.08); }
+  .mcq-option.wrong .opt-letter { border-color: var(--hard); color: var(--hard); }
+  .tf-options { display: flex; gap: 12px; }
+  .tf-btn { flex: 1; padding: 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; color: var(--text); transition: all 0.15s; }
+  .tf-btn:hover:not([disabled]) { border-color: var(--accent); }
+  .tf-btn.correct { border-color: var(--easy); background: rgba(92,248,200,0.1); color: var(--easy); }
+  .tf-btn.wrong { border-color: var(--hard); background: rgba(252,92,125,0.08); color: var(--hard); }
+  .fill-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 14px; padding: 12px 16px; outline: none; transition: border-color 0.2s; }
+  .fill-input:focus { border-color: var(--accent); }
+  .fill-input.correct { border-color: var(--easy); }
+  .fill-input.wrong { border-color: var(--hard); }
+  .check-btn { margin-top: 12px; padding: 10px 20px; background: var(--accent); border: none; border-radius: 8px; color: #fff; font-family: 'DM Mono', monospace; font-size: 12px; cursor: pointer; transition: opacity 0.15s; }
+  .check-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .short-area { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; padding: 12px 16px; outline: none; resize: vertical; min-height: 80px; line-height: 1.6; }
+  .short-area:focus { border-color: var(--accent); }
+
+  /* ── FEEDBACK (shows correct answer on wrong) ── */
+  .feedback { margin-top: 14px; padding: 14px 16px; border-radius: 10px; font-size: 13px; line-height: 1.7; display: none; }
+  .feedback.correct { background: rgba(92,248,200,0.08); border: 1px solid rgba(92,248,200,0.2); color: var(--easy); }
+  .feedback.wrong { background: rgba(252,92,125,0.06); border: 1px solid rgba(252,92,125,0.25); color: #ff9ab0; }
+  .feedback.timeout { background: rgba(252,208,92,0.06); border: 1px solid rgba(252,208,92,0.25); color: var(--medium); }
+  .feedback.info { background: rgba(124,92,252,0.06); border: 1px solid var(--border); color: var(--muted); }
+  .correct-answer-reveal { margin-top: 8px; padding: 10px 14px; background: rgba(92,248,200,0.06); border: 1px solid rgba(92,248,200,0.15); border-radius: 8px; color: var(--easy); font-size: 13px; }
+  .correct-answer-reveal strong { color: var(--easy); }
+
+  /* ── POINTS POPUP ── */
+  .point-popup {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%) scale(0);
+    font-family: 'Syne', sans-serif; font-size: 48px; font-weight: 800;
+    color: var(--easy); text-shadow: 0 0 40px rgba(92,248,200,0.6);
+    pointer-events: none; z-index: 999;
+    animation: none;
+  }
+  .point-popup.show { animation: popupAnim 0.8s ease forwards; }
+  @keyframes popupAnim {
+    0% { transform: translate(-50%,-60%) scale(0.5); opacity: 0; }
+    30% { transform: translate(-50%,-50%) scale(1.2); opacity: 1; }
+    60% { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%,-70%) scale(0.8); opacity: 0; }
+  }
+
+  /* ── FINAL RESULTS ── */
+  .results-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    padding: 48px 40px; text-align: center; margin-bottom: 24px;
+    animation: fadeUp 0.5s ease;
+  }
+  .results-title { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; margin-bottom: 8px; }
+  .results-score {
+    font-family: 'Syne', sans-serif; font-size: 72px; font-weight: 800;
+    background: linear-gradient(135deg, var(--accent3), var(--accent));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    line-height: 1; margin: 16px 0;
+  }
+  .results-sub { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+  .results-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 32px; }
+  .result-stat { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 20px 12px; }
+  .result-stat-num { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; margin-bottom: 4px; }
+  .result-stat-label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+  .stat-correct { color: var(--easy); }
+  .stat-wrong { color: var(--hard); }
+  .stat-points { color: var(--accent); }
+
+  .error-msg { background: rgba(252,92,125,0.08); border: 1px solid rgba(252,92,125,0.25); border-radius: 10px; padding: 14px 18px; color: #ff9ab0; font-size: 13px; margin-top: 16px; display: none; }
+  @media (max-width: 600px) { .options-grid { grid-template-columns: 1fr; } .results-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="glow-orb orb1"></div>
+<div class="glow-orb orb2"></div>
+<div class="point-popup" id="point-popup">+1</div>
+
+<div class="container">
+  <header>
+    <div class="logo">✦ No API Key Needed</div>
+    <h1>Turn Notes<br>into a <span>Smart Quiz</span></h1>
+    <p class="subtitle">Paste your notes · Choose settings · Beat the clock</p>
+  </header>
+
+  <!-- INPUT -->
+  <div id="input-section">
+    <div class="step-card">
+      <div class="step-label">Step 01 — Your Notes</div>
+      <div class="step-title">Paste your study material</div>
+      <textarea id="notes-input" placeholder="Paste your notes here... the more detail the better!"></textarea>
+    </div>
+    <div class="step-card">
+      <div class="step-label">Step 02 — Settings</div>
+      <div class="step-title">Customize your quiz</div>
+      <div class="options-grid">
+        <div class="option-group">
+          <label>Difficulty</label>
+          <div class="pill-group" id="diff-group">
+            <button class="pill sel-easy" onclick="setPill('diff','easy',this)">Easy</button>
+            <button class="pill" onclick="setPill('diff','medium',this)">Medium</button>
+            <button class="pill" onclick="setPill('diff','hard',this)">Hard</button>
+          </div>
+        </div>
+        <div class="option-group">
+          <label>Quiz Type</label>
+          <div class="pill-group" id="type-group">
+            <button class="pill sel-type" onclick="setPill('type','mcq',this)">MCQ</button>
+            <button class="pill" onclick="setPill('type','truefalse',this)">True/False</button>
+            <button class="pill" onclick="setPill('type','fillinblank',this)">Fill Blank</button>
+            <button class="pill" onclick="setPill('type','shortanswer',this)">Short Answer</button>
+          </div>
+        </div>
+        <div class="option-group">
+          <label>Number of Questions</label>
+          <div class="num-input">
+            <button class="num-btn" onclick="changeNum(-1)">−</button>
+            <span class="num-display" id="num-display">5</span>
+            <button class="num-btn" onclick="changeNum(1)">+</button>
+          </div>
+        </div>
+        <div class="option-group">
+          <label>Time per Question</label>
+          <div style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--accent3)">30 sec ⏱</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:6px">Auto-locks when time runs out</div>
+        </div>
+      </div>
+    </div>
+    <button class="gen-btn" onclick="generateQuiz()">✦ Generate Quiz</button>
+    <div class="error-msg" id="error-msg"></div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading-state" id="loading">
+    <div class="spinner"></div>
+    <div class="loading-text">Building your quiz...</div>
+  </div>
+
+  <!-- QUIZ -->
+  <div id="quiz-area">
+    <div class="quiz-header">
+      <div class="quiz-meta">
+        <span class="badge badge-type" id="b-type"></span>
+        <span class="badge" id="b-diff"></span>
+      </div>
+      <button class="reset-btn" onclick="resetQuiz()">← New Quiz</button>
+    </div>
+
+    <!-- POINTS + TOTAL TIMER -->
+    <div class="top-bar">
+      <div class="points-display">
+        <div class="points-label">⭐ Points</div>
+        <div class="points-num" id="points-display">0</div>
+      </div>
+      <div class="total-timer">
+        <div class="total-timer-label">Total Time Left</div>
+        <div class="total-timer-num" id="total-timer">—</div>
+      </div>
+    </div>
+
+    <div id="q-container"></div>
+    <div id="results-area" style="display:none"></div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const cfg = { diff: 'easy', type: 'mcq', num: 5 };
+const SEC_PER_Q = 30;
+let points = 0;
+let totalGradable = 0;
+let answeredCount = 0;
+let correctCount = 0;
+let wrongCount = 0;
+let quizData = [];
+let questionTimers = {}; // qi → { interval, remaining }
+let totalTimerInterval = null;
+let totalSecsLeft = 0;
+
+// ── UI Controls ────────────────────────────────────────────────────────────
+function setPill(group, value, el) {
+  const gid = group === 'diff' ? 'diff-group' : 'type-group';
+  document.getElementById(gid).querySelectorAll('.pill').forEach(p => p.className = 'pill');
+  el.classList.add(group === 'diff' ? 'sel-' + value : 'sel-type');
+  cfg[group] = value;
+}
+function changeNum(d) {
+  cfg.num = Math.max(3, Math.min(15, cfg.num + d));
+  document.getElementById('num-display').textContent = cfg.num;
+}
+function showError(msg) {
+  const e = document.getElementById('error-msg');
+  e.textContent = msg; e.style.display = 'block';
+}
+
+// ── Points popup ──────────────────────────────────────────────────────────
+function showPointPopup() {
+  const el = document.getElementById('point-popup');
+  el.classList.remove('show');
+  void el.offsetWidth; // reflow
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 900);
+}
+
+// ── Total timer ───────────────────────────────────────────────────────────
+function startTotalTimer(totalSecs) {
+  totalSecsLeft = totalSecs;
+  updateTotalTimerDisplay();
+  totalTimerInterval = setInterval(() => {
+    totalSecsLeft--;
+    updateTotalTimerDisplay();
+    if (totalSecsLeft <= 0) {
+      clearInterval(totalTimerInterval);
+      // Lock all unanswered questions
+      document.querySelectorAll('.question-card:not([data-done])').forEach(card => {
+        const qi = parseInt(card.dataset.qi);
+        lockQuestion(qi, true);
+      });
+      setTimeout(showResults, 800);
+    }
+  }, 1000);
+}
+
+function updateTotalTimerDisplay() {
+  const el = document.getElementById('total-timer');
+  const mins = Math.floor(totalSecsLeft / 60);
+  const secs = totalSecsLeft % 60;
+  el.textContent = mins + ':' + String(secs).padStart(2,'0');
+  el.className = 'total-timer-num';
+  if (totalSecsLeft <= 30) el.classList.add('danger');
+  else if (totalSecsLeft <= 60) el.classList.add('warning');
+}
+
+// ── Per-question timer ────────────────────────────────────────────────────
+function startQuestionTimer(qi) {
+  let remaining = SEC_PER_Q;
+  updateQTimerDisplay(qi, remaining);
+
+  const interval = setInterval(() => {
+    remaining--;
+    updateQTimerDisplay(qi, remaining);
+    if (remaining <= 0) {
+      clearInterval(interval);
+      delete questionTimers[qi];
+      const card = document.querySelector(`.question-card[data-qi="${qi}"]`);
+      if (card && !card.dataset.done) lockQuestion(qi, true);
+    }
+  }, 1000);
+
+  questionTimers[qi] = { interval, remaining };
+}
+
+function stopQuestionTimer(qi) {
+  if (questionTimers[qi]) {
+    clearInterval(questionTimers[qi].interval);
+    delete questionTimers[qi];
+  }
+  // Freeze ring
+  const fill = document.getElementById('tring' + qi);
+  const numEl = document.getElementById('tnum' + qi);
+  if (fill) fill.style.transition = 'none';
+}
+
+function updateQTimerDisplay(qi, remaining) {
+  const fill = document.getElementById('tring' + qi);
+  const numEl = document.getElementById('tnum' + qi);
+  if (!fill || !numEl) return;
+  const pct = remaining / SEC_PER_Q;
+  const dashoffset = 113 * (1 - pct);
+  fill.style.strokeDashoffset = dashoffset;
+  numEl.textContent = remaining;
+  fill.className = 'timer-fill';
+  numEl.className = 'q-timer-num';
+  if (remaining <= 5) { fill.classList.add('danger'); numEl.classList.add('danger'); }
+  else if (remaining <= 10) { fill.classList.add('warn'); numEl.classList.add('warn'); }
+}
+
+// ── Lock a question (timeout or answered) ────────────────────────────────
+function lockQuestion(qi, isTimeout) {
+  const card = document.querySelector(`.question-card[data-qi="${qi}"]`);
+  if (!card || card.dataset.done) return;
+  card.dataset.done = '1';
+  stopQuestionTimer(qi);
+
+  if (isTimeout) {
+    card.classList.add('timed-out');
+    // Disable all interactive elements
+    card.querySelectorAll('button, input, textarea').forEach(el => el.disabled = true);
+    // Show timeout feedback with correct answer
+    const fb = document.getElementById('fb' + qi);
+    if (fb) {
+      fb.style.display = 'block';
+      fb.className = 'feedback timeout';
+    }
+    answeredCount++;
+    wrongCount++;
+    checkAllAnswered();
+  }
+}
+
+function checkAllAnswered() {
+  if (answeredCount >= totalGradable) {
+    clearInterval(totalTimerInterval);
+    setTimeout(showResults, 1200);
+  }
+}
+
+// ── Text Helpers ───────────────────────────────────────────────────────────
+function getSentences(text) {
+  return (text.match(/[^.!?\n]{20,}[.!?\n]/g) || [])
+    .map(s => s.trim()).filter(s => s.split(' ').length >= 6);
+}
+function getWords(text) {
+  return text.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w => w.length > 4);
+}
+function shuffle(a) {
+  const b = [...a];
+  for (let i = b.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [b[i],b[j]]=[b[j],b[i]]; }
+  return b;
+}
+
+// ── Quiz Builders ──────────────────────────────────────────────────────────
+function buildMCQ(sents, diff, n) {
+  const pool = shuffle(sents);
+  const allWords = getWords(pool.join(' '));
+  const out = [];
+  for (let i = 0; i < pool.length && out.length < n; i++) {
+    const s = pool[i];
+    const words = s.split(' ').filter(w => w.replace(/\W/g,'').length > 4);
+    if (words.length < 5) continue;
+    let question, answer, distractors = [];
+    if (diff === 'easy') {
+      question = 'Which of the following was stated in the notes?';
+      answer = s;
+      distractors = pool.filter((_,j) => j !== i).slice(0,3);
+      if (distractors.length < 3) continue;
+    } else if (diff === 'medium') {
+      const wi = Math.floor(words.length * 0.5);
+      const word = words[wi].replace(/\W/g,'');
+      if (word.length < 4) continue;
+      question = 'Complete the sentence: "' + s.replace(new RegExp('\\b'+word+'\\b','i'), '______') + '"';
+      answer = word;
+      distractors = shuffle(allWords.filter(w => w !== word.toLowerCase())).slice(0,3).map(w => w[0].toUpperCase()+w.slice(1));
+    } else {
+      const defMatch = s.match(/([A-Z][a-zA-Z ]{2,25})\s+(?:is|are|was|were|means|refers to|defined as)\s+([^.!?]{10,100})/);
+      if (!defMatch) continue;
+      question = 'What best describes "' + defMatch[1].trim() + '"?';
+      answer = defMatch[2].trim();
+      const others = pool.filter((_,j) => j !== i).map(s => { const m = s.match(/(?:is|are|means)\s+([^.!?]{10,80})/); return m ? m[1].trim() : null; }).filter(Boolean).slice(0,3);
+      distractors = others.length >= 2 ? others : pool.filter((_,j) => j !== i).slice(0,3);
+    }
+    const opts = shuffle([answer, ...distractors.slice(0,3)]);
+    const letters = ['A','B','C','D'];
+    const ans = letters[opts.indexOf(answer)];
+    out.push({ question, options: opts.map((o,i) => ({ letter: letters[i], text: o })), answer: ans, correctText: answer });
+  }
+  return out;
+}
+
+function buildTrueFalse(sents, diff, n) {
+  const pool = shuffle(sents);
+  const allWords = getWords(pool.join(' '));
+  const out = [];
+  for (let i = 0; i < pool.length && out.length < n; i++) {
+    const s = pool[i];
+    const makeTrue = Math.random() > 0.4;
+    if (makeTrue) {
+      out.push({ question: s, answer: 'True', explanation: 'This statement is from your notes.', correctText: 'True' });
+    } else {
+      const words = s.split(' ').filter(w => w.replace(/\W/g,'').length > 4);
+      if (!words.length) continue;
+      const wi = Math.floor(words.length * (diff === 'easy' ? 0.3 : 0.6));
+      const orig = words[wi].replace(/\W/g,'');
+      const repl = shuffle(allWords.filter(w => w !== orig.toLowerCase()))[0];
+      if (!repl) continue;
+      const falseSent = s.replace(new RegExp('\\b'+orig+'\\b','i'), repl);
+      out.push({ question: falseSent, answer: 'False', explanation: '"'+orig+'" was changed to "'+repl+'" to make it false.', correctText: 'False — original used "'+orig+'"' });
+    }
+  }
+  return out.slice(0, n);
+}
+
+function buildFillBlank(sents, diff, n) {
+  const pool = shuffle(sents);
+  const out = [];
+  for (let i = 0; i < pool.length && out.length < n; i++) {
+    const s = pool[i];
+    const words = s.split(' ');
+    const longWords = words.map((w,i) => ({w,i})).filter(o => o.w.replace(/\W/g,'').length > (diff === 'hard' ? 3 : 5));
+    if (!longWords.length) continue;
+    const pickIdx = diff === 'easy' ? 0 : diff === 'medium' ? Math.floor(longWords.length/2) : longWords.length-1;
+    const { w: chosenWord, i: wordIdx } = longWords[Math.min(pickIdx, longWords.length-1)];
+    const clean = chosenWord.replace(/\W/g,'');
+    if (!clean) continue;
+    const blanked = words.map((w,i) => i === wordIdx ? '______' : w).join(' ');
+    out.push({ question: blanked, answer: clean, correctText: clean });
+  }
+  return out.slice(0, n);
+}
+
+function buildShortAnswer(sents, diff, n) {
+  const pool = shuffle(sents);
+  const out = [];
+  const starters = {
+    easy: ['What does the following state?', 'Summarize in your own words:', 'What is mentioned about:'],
+    medium: ['Explain the significance of:', 'Describe what is meant by:', 'How would you interpret:'],
+    hard: ['Critically analyze:', 'Compare this concept with your prior knowledge:', 'What conclusions can you draw from:']
+  };
+  for (let i = 0; i < pool.length && out.length < n; i++) {
+    const s = pool[i];
+    const stem = s.split(' ').slice(0,6).join(' ')+'...';
+    const starter = starters[diff][i % starters[diff].length];
+    out.push({ question: starter+' "'+stem+'"', sample_answer: s, key_points: s.split(/[,;]/).slice(0,3).map(p => p.trim()).filter(p => p.length > 5) });
+  }
+  return out.slice(0, n);
+}
+
+// ── Generate ──────────────────────────────────────────────────────────────
+function generateQuiz() {
+  const notes = document.getElementById('notes-input').value.trim();
+  document.getElementById('error-msg').style.display = 'none';
+  if (notes.length < 60) { showError('Please paste more notes — at least a few sentences!'); return; }
+  const sents = getSentences(notes);
+  if (sents.length < 3) { showError('Not enough sentences found. Try adding more detailed notes.'); return; }
+  document.getElementById('input-section').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+
+  setTimeout(() => {
+    let quiz = [];
+    if (cfg.type === 'mcq') quiz = buildMCQ(sents, cfg.diff, cfg.num);
+    else if (cfg.type === 'truefalse') quiz = buildTrueFalse(sents, cfg.diff, cfg.num);
+    else if (cfg.type === 'fillinblank') quiz = buildFillBlank(sents, cfg.diff, cfg.num);
+    else if (cfg.type === 'shortanswer') quiz = buildShortAnswer(sents, cfg.diff, cfg.num);
+
+    if (quiz.length === 0) {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('input-section').style.display = 'block';
+      showError('Could not generate enough questions. Try more notes or switch quiz type.');
+      return;
+    }
+    quizData = quiz;
+    renderQuiz(quiz);
+  }, 700);
+}
+
+// ── Render ────────────────────────────────────────────────────────────────
+function renderQuiz(quiz) {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('quiz-area').style.display = 'block';
+  points = 0; totalGradable = 0; answeredCount = 0; correctCount = 0; wrongCount = 0;
+  questionTimers = {};
+
+  const typeNames = { mcq:'Multiple Choice', truefalse:'True / False', fillinblank:'Fill in Blank', shortanswer:'Short Answer' };
+  document.getElementById('b-type').textContent = typeNames[cfg.type];
+  const bd = document.getElementById('b-diff');
+  bd.textContent = cfg.diff[0].toUpperCase() + cfg.diff.slice(1);
+  bd.className = 'badge badge-' + cfg.diff;
+  document.getElementById('points-display').textContent = '0';
+
+  const container = document.getElementById('q-container');
+  container.innerHTML = '';
+
+  quiz.forEach((q, qi) => {
+    if (cfg.type !== 'shortanswer') totalGradable++;
+
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    card.dataset.qi = qi;
+    card.style.animationDelay = (qi * 0.07) + 's';
+
+    let html = `<div class="q-top">
+      <div class="q-number">Question ${qi+1} of ${quiz.length}</div>
+      <div class="q-timer-wrap">
+        <div class="q-timer-ring">
+          <svg width="44" height="44" viewBox="0 0 44 44">
+            <circle class="timer-track" cx="22" cy="22" r="18"/>
+            <circle class="timer-fill" id="tring${qi}" cx="22" cy="22" r="18"/>
+          </svg>
+        </div>
+        <div class="q-timer-num" id="tnum${qi}">30</div>
+      </div>
+    </div>
+    <div class="q-text">${q.question}</div>`;
+
+    if (cfg.type === 'mcq') {
+      html += '<div class="mcq-options">';
+      q.options.forEach(opt => {
+        html += `<button class="mcq-option" data-letter="${opt.letter}" data-qi="${qi}" data-ans="${q.answer}" onclick="doMCQ(this)">
+          <span class="opt-letter">${opt.letter}</span>${opt.text}
+        </button>`;
+      });
+      html += '</div>';
+      const safeCorrect = (q.correctText || '').replace(/</g,'&lt;');
+      html += `<div class="feedback" id="fb${qi}">
+        <span id="fb-msg${qi}"></span>
+        <div class="correct-answer-reveal" id="ca${qi}" style="display:none">✓ Correct answer: <strong>${safeCorrect}</strong></div>
+      </div>`;
+
+    } else if (cfg.type === 'truefalse') {
+      html += `<div class="tf-options">
+        <button class="tf-btn" data-val="True" data-ans="${q.answer}" data-qi="${qi}" onclick="doTF(this)">✓ True</button>
+        <button class="tf-btn" data-val="False" data-ans="${q.answer}" data-qi="${qi}" onclick="doTF(this)">✗ False</button>
+      </div>`;
+      const safeCorrect = (q.correctText || q.answer).replace(/</g,'&lt;');
+      html += `<div class="feedback" id="fb${qi}">
+        <span id="fb-msg${qi}"></span>
+        <div class="correct-answer-reveal" id="ca${qi}" style="display:none">✓ Correct answer: <strong>${safeCorrect}</strong>${q.explanation ? '<br><span style="color:var(--muted);font-size:12px">'+q.explanation+'</span>' : ''}</div>
+      </div>`;
+
+    } else if (cfg.type === 'fillinblank') {
+      const safeAns = (q.answer || '').replace(/'/g,"\\'");
+      const safeCorrect = (q.answer || '').replace(/</g,'&lt;');
+      html += `<input class="fill-input" id="fi${qi}" placeholder="Type the missing word..." onkeydown="if(event.key==='Enter')doFill(${qi},'${safeAns}')" />
+        <button class="check-btn" id="cb${qi}" onclick="doFill(${qi},'${safeAns}')">Check Answer</button>
+        <div class="feedback" id="fb${qi}">
+          <span id="fb-msg${qi}"></span>
+          <div class="correct-answer-reveal" id="ca${qi}" style="display:none">✓ Correct answer: <strong>${safeCorrect}</strong></div>
+        </div>`;
+
+    } else if (cfg.type === 'shortanswer') {
+      html += `<textarea class="short-area" id="sa${qi}" placeholder="Write your answer here..."></textarea>
+        <button class="check-btn" id="cb${qi}" onclick="doReveal(${qi})">Reveal Sample Answer</button>
+        <div class="feedback info" id="fb${qi}" style="display:none">
+          <strong>Sample Answer:</strong> ${q.sample_answer}
+          ${q.key_points && q.key_points.length ? '<br><br><strong>Key Points:</strong> '+q.key_points.join(' · ') : ''}
+        </div>`;
+    }
+
+    card.innerHTML = html;
+    container.appendChild(card);
+
+    // Start per-question timer (staggered slightly so they don't all tick at once)
+    setTimeout(() => startQuestionTimer(qi), qi * 50);
+  });
+
+  // Start total timer
+  startTotalTimer(quiz.length * SEC_PER_Q);
+}
+
+// ── Answer Handlers ────────────────────────────────────────────────────────
+function addPoint() {
+  points++;
+  document.getElementById('points-display').textContent = points;
+  showPointPopup();
+}
+
+function showFeedback(qi, isCorrect, isTimeout) {
+  const fb = document.getElementById('fb' + qi);
+  const msg = document.getElementById('fb-msg' + qi);
+  const ca = document.getElementById('ca' + qi);
+  if (!fb) return;
+  fb.style.display = 'block';
+
+  if (isTimeout) {
+    fb.className = 'feedback timeout';
+    if (msg) msg.textContent = '⏰ Time\'s up!';
+    if (ca) ca.style.display = 'block';
+  } else if (isCorrect) {
+    fb.className = 'feedback correct';
+    if (msg) msg.textContent = '✓ Correct! +1 point';
+    if (ca) ca.style.display = 'none';
+  } else {
+    fb.className = 'feedback wrong';
+    if (msg) msg.textContent = '✗ Wrong answer.';
+    if (ca) ca.style.display = 'block';
+  }
+}
+
+function doMCQ(btn) {
+  const card = btn.closest('.question-card');
+  if (card.dataset.done) return;
+  card.dataset.done = '1';
+  const qi = parseInt(btn.dataset.qi);
+  const chosen = btn.dataset.letter, ans = btn.dataset.ans;
+  stopQuestionTimer(qi);
+
+  card.querySelectorAll('.mcq-option').forEach(b => {
+    b.disabled = true;
+    if (b.dataset.letter === ans) b.classList.add('correct');
+    else if (b.dataset.letter === chosen && chosen !== ans) b.classList.add('wrong');
+  });
+
+  const isCorrect = chosen === ans;
+  answeredCount++;
+  if (isCorrect) { correctCount++; addPoint(); }
+  else wrongCount++;
+  showFeedback(qi, isCorrect, false);
+  checkAllAnswered();
+}
+
+function doTF(btn) {
+  const card = btn.closest('.question-card');
+  if (card.dataset.done) return;
+  card.dataset.done = '1';
+  const qi = parseInt(btn.dataset.qi);
+  const chosen = btn.dataset.val, ans = btn.dataset.ans;
+  stopQuestionTimer(qi);
+
+  card.querySelectorAll('.tf-btn').forEach(b => {
+    b.disabled = true;
+    if (b.dataset.val === ans) b.classList.add('correct');
+    else if (b.dataset.val === chosen && chosen !== ans) b.classList.add('wrong');
+  });
+
+  const isCorrect = chosen === ans;
+  answeredCount++;
+  if (isCorrect) { correctCount++; addPoint(); }
+  else wrongCount++;
+  showFeedback(qi, isCorrect, false);
+  checkAllAnswered();
+}
+
+function doFill(qi, ans) {
+  const input = document.getElementById('fi' + qi);
+  const btn = document.getElementById('cb' + qi);
+  if (!input || input.disabled) return;
+  const card = input.closest('.question-card');
+  if (card.dataset.done) return;
+  card.dataset.done = '1';
+  stopQuestionTimer(qi);
+
+  const user = input.value.trim().toLowerCase();
+  const correctVal = ans.toLowerCase();
+  const ok = user === correctVal || user.includes(correctVal) || correctVal.includes(user);
+  input.classList.add(ok ? 'correct' : 'wrong');
+  input.disabled = true; btn.disabled = true;
+
+  answeredCount++;
+  if (ok) { correctCount++; addPoint(); }
+  else wrongCount++;
+  showFeedback(qi, ok, false);
+  checkAllAnswered();
+}
+
+function doReveal(qi) {
+  const btn = document.getElementById('cb' + qi);
+  if (btn) btn.disabled = true;
+  const fb = document.getElementById('fb' + qi);
+  if (fb) fb.style.display = 'block';
+  stopQuestionTimer(qi);
+}
+
+// ── Results screen ────────────────────────────────────────────────────────
+function showResults() {
+  // Stop all remaining timers
+  Object.keys(questionTimers).forEach(qi => stopQuestionTimer(parseInt(qi)));
+  clearInterval(totalTimerInterval);
+  document.getElementById('total-timer').textContent = '0:00';
+
+  const total = quizData.length;
+  const pct = totalGradable > 0 ? Math.round((correctCount / totalGradable) * 100) : 0;
+  let emoji = pct >= 80 ? '🏆' : pct >= 60 ? '👍' : pct >= 40 ? '📚' : '💪';
+  let msg = pct >= 80 ? 'Outstanding!' : pct >= 60 ? 'Good job!' : pct >= 40 ? 'Keep studying!' : 'Keep going!';
+
+  const resultsArea = document.getElementById('results-area');
+  resultsArea.style.display = 'block';
+  resultsArea.innerHTML = `
+    <div class="results-card">
+      <div class="results-title">${emoji} ${msg}</div>
+      <div class="results-score">${points} pts</div>
+      <div class="results-sub">${correctCount} correct out of ${totalGradable} questions · ${pct}% accuracy</div>
+      <div class="results-grid">
+        <div class="result-stat">
+          <div class="result-stat-num stat-correct">${correctCount}</div>
+          <div class="result-stat-label">Correct</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-num stat-wrong">${wrongCount}</div>
+          <div class="result-stat-label">Wrong / Timeout</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-num stat-points">${points}</div>
+          <div class="result-stat-label">Points Earned</div>
+        </div>
+      </div>
+      <button class="gen-btn" onclick="resetQuiz()" style="max-width:300px;margin:0 auto">✦ Try Again</button>
+    </div>
+  `;
+  resultsArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetQuiz() {
+  clearInterval(totalTimerInterval);
+  Object.keys(questionTimers).forEach(qi => clearInterval(questionTimers[qi].interval));
+  questionTimers = {};
+  points = 0; totalGradable = 0; answeredCount = 0; correctCount = 0; wrongCount = 0;
+  document.getElementById('quiz-area').style.display = 'none';
+  document.getElementById('q-container').innerHTML = '';
+  document.getElementById('results-area').style.display = 'none';
+  document.getElementById('results-area').innerHTML = '';
+  document.getElementById('input-section').style.display = 'block';
+}
+</script>
+</body>
+</html>
